@@ -106,6 +106,22 @@ export function identityDiscoveryLength(device) {
   return bitLength / 8;
 }
 
+/**
+ * Chrome on Windows can report the wrong item length for Feature report 1 (observed: the 36-byte length of report 2
+ * for a 27-byte report 1). Accept the declared length when the received report matches it; otherwise accept the
+ * known PicoUart identity length so the full layout validation still decides.
+ */
+export function identityReceivedLength(report, declaredLength) {
+  const candidates = declaredLength === null ? [IDENTITY_REPORT_LENGTH] : [declaredLength, IDENTITY_REPORT_LENGTH];
+  for (const length of candidates) {
+    if (report instanceof DataView && (report.byteLength === length
+      || (report.byteLength === length + 1 && report.getUint8(0) === 1))) {
+      return length;
+    }
+  }
+  return candidates[0];
+}
+
 export function decodeIdentityPrefix(report, declaredLength) {
   const data = payload(report, declaredLength, "Identity Feature report");
   if (data.byteLength < 3) throw new Error("Identity report is missing its product/layout prefix");
@@ -587,9 +603,17 @@ export class PicoUartWebHid {
   }
 
   async discoverIdentity() {
-    const declaredLength = identityDiscoveryLength(this.device);
-    const identityReport = await this.readFeature(1, declaredLength);
-    const prefix = decodeIdentityPrefix(identityReport, declaredLength);
+    let declaredLength = null;
+    try {
+      declaredLength = identityDiscoveryLength(this.device);
+    } catch {
+      // Collection metadata is unreliable on some platforms; fall back to the known identity length.
+    }
+    const device = this.device;
+    const raw = await this.transfer(() => device.receiveFeatureReport(1), 3000);
+    const length = identityReceivedLength(raw, declaredLength);
+    const identityReport = payload(raw, length, "Feature report 1", 1);
+    const prefix = decodeIdentityPrefix(identityReport, length);
     if (prefix.product_id !== PRODUCT_ID_PICOUART) {
       const productId = prefix.product_id;
       this.update({ dashboard: { ...this.state.dashboard, identity: {
