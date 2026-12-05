@@ -57,7 +57,9 @@ Read once per connection. The contents are static until reboot.
 Every product using this convention shares a three-byte prefix: the layout version at offset 0 and the
 little-endian product ID at offsets 1-2. Read the descriptor-declared length, check the prefix, choose the matching
 product contract, then validate the full report. Decode each product only with a supported layout version, and
-reject unknown products rather than decoding them with a guessed layout.
+reject unknown products rather than decoding them with a guessed layout. Chrome on Windows can misreport the declared
+length (seen as 36 bytes for the 27-byte PicoUart report 1), so the Direct Dashboard also accepts a report of the
+known PicoUart identity length and still validates the full layout.
 
 | Product ID | Meaning |
 | ---------: | ------- |

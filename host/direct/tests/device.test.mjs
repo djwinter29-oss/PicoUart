@@ -134,6 +134,22 @@ test("identity discovery uses the selected Feature report's declared byte length
   assert.throws(() => identityDiscoveryLength({ collections: [] }), /Feature report 1 length unavailable/);
 });
 
+test("identity discovery accepts the real report when Windows Chrome misreports report 1 as 36 bytes", async () => {
+  const withId = Uint8Array.from([1, ...identityPayload()]);
+  const client = new PicoUartWebHid(null);
+  client.device = {
+    collections: [{ featureReports: [
+      { reportId: 1, items: [{ reportSize: 8, reportCount: 36 }] },
+      { reportId: 2, items: [{ reportSize: 8, reportCount: 36 }] },
+    ] }],
+    async receiveFeatureReport() { return new DataView(withId.buffer); },
+  };
+
+  assert.equal(await client.discoverIdentity(), true);
+  assert.equal(client.state.dashboard.identity_error, null);
+  assert.equal(client.information.serial_number, "1010101010101010");
+});
+
 test("unknown products are identified from the discovery prefix before PicoUart layout validation", async () => {
   const bytes = Uint8Array.from([1, 2, 0, 0, 0, 0, 0, 0]);
   const client = new PicoUartWebHid(null);
