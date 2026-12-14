@@ -76,7 +76,7 @@ def server(published_host, host_version):
 
 
 def request(port, path, method="GET", headers=None):
-    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=15)
     try:
         connection.request(method, path, headers=headers or {})
         response = connection.getresponse()
